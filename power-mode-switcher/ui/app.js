@@ -1,0 +1,10 @@
+const $=s=>document.querySelector(s);
+const labels={performance:"Performance",balanced:"Balanced",low:"Low Power"};
+let busy=false;
+function toast(message){const el=$("#toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),3200)}
+async function refresh(){try{const r=await fetch("/api/status",{cache:"no-store"});const data=await r.json();if(!r.ok)throw new Error(data.error||"Could not read power status");const active=data.plans.find(p=>p.active);$("#active-plan").textContent=active?active.name:"No active plan detected";$("#active-guid").textContent=active?active.guid:"Windows did not return an active plan GUID";$("#plan-count").textContent=data.plans.length+" PLANS";$("#plans").innerHTML=data.plans.length?data.plans.map(p=>'<div class="plan-row"><strong>'+escapeHtml(p.name)+'</strong>'+(p.active?'<span class="active-pill">ACTIVE</span>':'<span class="subtle">Installed</span>')+'</div>').join(""):'<p class="subtle">No installed plans detected.</p>';}catch(e){$("#active-plan").textContent="Status unavailable";$("#active-guid").textContent=e.message;$("#plans").innerHTML='<p class="subtle">Could not load installed plans.</p>';}}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function applyMode(mode){if(busy)return;const ok=window.confirm('Switch Windows to '+labels[mode]+'?\n\nOnly an already-installed power plan will be selected.');if(!ok)return;busy=true;document.querySelectorAll(".mode-card").forEach(b=>b.disabled=true);try{const r=await fetch("/api/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode,confirm:true})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Switch failed");toast(data.message);await refresh();}catch(e){toast("Error: "+e.message);}finally{busy=false;document.querySelectorAll(".mode-card").forEach(b=>b.disabled=false);}}
+document.querySelectorAll(".mode-card").forEach(b=>b.addEventListener("click",()=>applyMode(b.dataset.mode)));
+$("#refresh").addEventListener("click",refresh);
+refresh();
