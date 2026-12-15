@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Windows Power Mode Switcher</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark">P</span><span>Power<span class="muted">Pilot</span><small>WINDOWS POWER CONTROL</small></span></a>
+      <div class="connection"><i></i><span>LOCAL SESSION</span></div>
+    </header>
+    <section class="hero">
+      <p class="eyebrow">SYSTEM CONTROL / POWER</p>
+      <h1>Power, <span>under control.</span></h1>
+      <p class="intro">Switch between installed Windows power plans with a clear confirmation and verification.</p>
+    </section>
+    <section class="current panel">
+      <div><span class="label">ACTIVE POWER PLAN</span><h2 id="active-plan">Checking…</h2><p id="active-guid" class="subtle">Reading Windows power configuration</p></div>
+      <button class="icon-button" id="refresh" aria-label="Refresh status" title="Refresh status">↻</button>
+    </section>
+    <section class="section-heading"><div><p class="eyebrow">SELECT A MODE</p><h2>Choose your power profile</h2></div><span class="safe-tag">Existing plans only</span></section>
+    <section class="modes">
+      <button class="mode-card" data-mode="performance">
+        <span class="mode-icon">ϟ</span><span class="mode-name">Performance</span>
+        <span class="mode-desc">Prioritise responsiveness and performance.</span><span class="mode-action">Apply mode <b>↗</b></span>
+      </button>
+      <button class="mode-card" data-mode="balanced">
+        <span class="mode-icon">◐</span><span class="mode-name">Balanced</span>
+        <span class="mode-desc">A practical balance between performance and power.</span><span class="mode-action">Apply mode <b>↗</b></span>
+      </button>
+      <button class="mode-card" data-mode="low">
+        <span class="mode-icon">⌁</span><span class="mode-name">Low Power</span>
+        <span class="mode-desc">Choose Windows Power Saver when available.</span><span class="mode-action">Apply mode <b>↗</b></span>
+      </button>
+    </section>
+    <section class="panel plans-panel">
+      <div class="panel-heading"><div><span class="label">POWER CONFIGURATION</span><h2>Installed plans</h2></div><span id="plan-count" class="count">—</span></div>
+      <div id="plans" class="plans"><p class="subtle">Loading installed plans…</p></div>
+    </section>
+    <footer><span>PowerPilot · Windows utility</span><span>Runs locally on 127.0.0.1 · No cloud connection</span></footer>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+</body>
+</html>
