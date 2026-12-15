@@ -169,5 +169,95 @@ def main() -> int:
             return 0
 
 
+def start_ui() -> int:
+    """Serve the local dashboard; bind only to loopback."""
+    import json
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from pathlib import Path
+    from urllib.parse import urlparse
+
+    root = Path(__file__).resolve().parent / "ui"
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            print("[UI]", fmt % args)
+
+        def _send(self, status: int, body: bytes, content_type: str):
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            path = urlparse(self.path).path
+            if path == "/api/status":
+                try:
+                    plans = get_power_plans()
+                    active = get_active_guid()
+                    payload = {
+                        "activeGuid": active,
+                        "plans": [{"guid": p.guid, "name": p.name, "active": p.guid == active} for p in plans],
+                    }
+                    self._send(200, json.dumps(payload).encode(), "application/json; charset=utf-8")
+                except PowerCfgError as exc:
+                    self._send(500, json.dumps({"error": str(exc)}).encode(), "application/json; charset=utf-8")
+                return
+
+            names = {"/": "index.html", "/index.html": "index.html", "/styles.css": "styles.css", "/app.js": "app.js"}
+            name = names.get(path)
+            if not name:
+                self._send(404, b"Not found", "text/plain; charset=utf-8")
+                return
+            try:
+                data = (root / name).read_bytes()
+            except OSError:
+                self._send(500, b"UI files are missing.", "text/plain; charset=utf-8")
+                return
+            types = {"index.html": "text/html; charset=utf-8", "styles.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8"}
+            self._send(200, data, types[name])
+
+        def do_POST(self):
+            if urlparse(self.path).path != "/api/mode":
+                self._send(404, b'{"error":"Not found"}', "application/json")
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length < 1 or length > 2048:
+                    raise ValueError("Invalid request size.")
+                data = json.loads(self.rfile.read(length))
+                mode = data.get("mode")
+                if mode not in {"performance", "balanced", "low"}:
+                    raise ValueError("Unsupported mode.")
+                plans = get_power_plans()
+                selected = choose_plan(plans, mode)
+                if selected is None:
+                    raise ValueError(f"No installed plan found for {mode}.")
+                if data.get("confirm") is not True:
+                    raise ValueError("Confirmation is required.")
+                run_powercfg(["/setactive", selected.guid])
+                if get_active_guid() != selected.guid:
+                    raise PowerCfgError("Windows did not confirm the selected plan.")
+                result = {"success": True, "message": f"Activated: {selected.name}"}
+                self._send(200, json.dumps(result).encode(), "application/json; charset=utf-8")
+            except (ValueError, PowerCfgError, json.JSONDecodeError) as exc:
+                self._send(400, json.dumps({"success": False, "error": str(exc)}).encode(), "application/json; charset=utf-8")
+
+    server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
+    print("Windows Power Mode Switcher UI")
+    print("Open http://127.0.0.1:8765 in your browser.")
+    print("Local-only server. Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 if __name__ == "__main__":
+    if "--ui" in sys.argv:
+        raise SystemExit(start_ui())
     raise SystemExit(main())
